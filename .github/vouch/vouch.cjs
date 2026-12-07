@@ -687,6 +687,7 @@ mutation VouchMinimize($id: ID!, $classifier: ReportedContentClassifiers!) {
 }`;
 
 const RETIRED_CHECK_WORKFLOWS = new Map([["Linked issue", "pull_request_target"]]);
+const LAND_GATE = { workflow: "Land", check: "Land gate" };
 
 function nodesOf(connection) {
   return (connection && connection.nodes) || [];
@@ -714,8 +715,12 @@ function rollupChecks(commit) {
     const run = node.__typename === "CheckRun" && node.checkSuite && node.checkSuite.workflowRun;
     return Boolean(run && run.workflow && RETIRED_CHECK_WORKFLOWS.get(run.workflow.name) === run.event);
   };
+  const landGate = (node) => {
+    const run = node.__typename === "CheckRun" && node.checkSuite && node.checkSuite.workflowRun;
+    return Boolean(run && run.workflow && run.workflow.name === LAND_GATE.workflow && node.name === LAND_GATE.check);
+  };
   return latestChecks(
-    contexts.filter((node) => !ownStatus(node) && !retired(node)).map((node) => {
+    contexts.filter((node) => !ownStatus(node) && !retired(node) && !landGate(node)).map((node) => {
       if (node.__typename === "StatusContext") {
         return { key: `status:${node.context}`, name: node.context, conclusion: node.state, startedAt: node.createdAt };
       }

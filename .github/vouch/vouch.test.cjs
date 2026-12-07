@@ -1311,6 +1311,18 @@ test("a failed check the retired Linked issue workflow left on a head never keep
   assert.deepEqual(ruleWrites(other)[0], ["add", 95, INCOMPLETE]);
 });
 
+test("the Land gate's own failure never keeps a pull request incomplete, since it waits for the land label that comes after review", async () => {
+  const land = (name) => ({ __typename: "CheckRun", name, status: "COMPLETED", conclusion: "FAILURE", startedAt: "2026-11-15T01:00:00Z", checkSuite: { workflowRun: { event: "pull_request_target", workflow: { name: "Land" } } } });
+  const gated = fresh(96, "stranger", { checks: [land("Land gate")] });
+  const github = fakeGithub({ pulls: [gated], issues: [BUG] });
+  await event(github, "edited", gated);
+  assert.deepEqual(ruleWrites(github)[0], ["add", 96, READY]);
+  const evaluated = fresh(97, "stranger", { checks: [land("evaluate")] });
+  const other = fakeGithub({ pulls: [evaluated], issues: [BUG] });
+  await event(other, "edited", evaluated);
+  assert.deepEqual(ruleWrites(other)[0], ["add", 97, INCOMPLETE]);
+});
+
 test("open bot review threads and failing head checks keep a pull request incomplete", async () => {
   const pull = fresh(93, "stranger", {
     threads: [{ by: "coderabbitai[bot]" }, { by: "alice" }],
